@@ -1,8 +1,19 @@
-# Standalone Expansion Definition Map
+# Conjunction Expansion Definition Map
 
 This is a compact map of the facts transformed by
-`src/conjunction-expansion-triplet.metta`. Generic operations come from
+`src/freq/components/conjunction-expansion-triplet.metta`. Generic operations come from
 `src/common-utils/utils.metta`.
+
+## Iterative Candidate Intake
+
+```text
+iterative-candidate-pattern
+  -> ce-base
+  -> ce-support + ce-support-cycle
+```
+
+Integrated singleton candidates keep the support calculated by the iterative
+miner. Constructed conjunctions enter the normal support-counting route below.
 
 ## Support Cycle
 
@@ -10,13 +21,15 @@ This is a compact map of the facts transformed by
 ce-pending
   -> ce-support
   -> ce-support-pass
-  -> expanded-conjunct + ce-expand-check
+  -> ce-expand-check + final-size publication
 ```
 
 - `ce-support-fn` starts one candidate cycle.
-- `count-indexed-conjunction-support` produces the support.
+- `support-gate` obtains support in the configured cached or uncached mode
+  gate and counts only a cache miss.
 - `support-at-least` applies `MIN-SUPPORT`.
-- `ce-save-pass-fn` emits the public result and requests expansion.
+- `ce-save-pass-fn` requests expansion and publishes the public result only
+  when the candidate size matches `MAX-SIZE`.
 
 ## Expansion Decision
 
@@ -91,7 +104,7 @@ ce-connected-base
 
 | Repeated rule shape | Utility |
 | --- | --- |
-| count indexed support | `count-indexed-conjunction-support` |
+| count indexed support using `SUPPORT-MODE` | `support-gate` |
 | compare support and threshold | `support-at-least` |
 | match and remove | `drop-matched` |
 | replace one fact | `replace-matched` |
