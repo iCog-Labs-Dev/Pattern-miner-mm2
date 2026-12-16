@@ -13,6 +13,10 @@
 (pattern 0 (Inheritance $x ugly))
 (pattern 0 (Inheritance $x sodaDrinker))
 
+;; Not part of the default test run until MM2-Helper has `count-min`
+;; (iCog-Labs-Dev/MM2-Helper#10). Run it with:
+;;   scripts/run-tests.sh src/freq/tests/components/conjunction-expansion-threshold.metta
+;;
 ;; Threshold mode publishes which MAX-SIZE conjunctions are frequent, without a
 ;; support value. Needs the MM2-Helper `count-min` sink.
 (EXPECTED-RESULT constant-size-3 (frequent-conjunct 3 ((Inheritance (var 0) ugly) (Inheritance (var 0) human) (Inheritance (var 0) sodaDrinker))))
