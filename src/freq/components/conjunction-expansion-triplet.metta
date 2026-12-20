@@ -17,6 +17,13 @@
 ;; Public output:
 ;;   (expanded-conjunct $size $indexed-candidate $support), only at MAX-SIZE
 ;;
+;; Optional threshold mode, for runs that only need to know which conjunctions
+;; are frequent:
+;;   (INPUT CONJUNCTION-SUPPORT threshold)
+;; Every support query then stops at MIN-SUPPORT (MM2-Helper `count-min` sink),
+;; and the output is (frequent-conjunct $size $indexed-candidate), without a
+;; support value. MIN-SUPPORT must be a whole number of at least 1.
+;;
 ;; Standalone flow:
 ;;   normalize seeds -> count support -> filter -> build connected variants
 ;;   -> canonicalize -> queue the next size
@@ -74,13 +81,15 @@
 (DEF ce-support-fn
   (, (ce-pending $size $candidate)
      (DEF ce-request-count-fn $request-p $request-t)
+     (DEF ce-schedule-check-fn $check-p $check-t)
      (DEF ce-schedule-cycle-fn $cycle-p $cycle-t))
   (O
     (- (ce-pending $size $candidate))
     (+ (ce-count-work $size $candidate))
     (+ (ce-support-cycle $size $candidate))
     (+ (exec (freq f105 request-count) $request-p $request-t))
-    (+ (exec (freq f106 schedule-cycle) $cycle-p $cycle-t))))
+    (+ (exec (freq f106 schedule-cycle) $cycle-p $cycle-t))
+    (+ (exec (freq f107 schedule-check) $check-p $check-t))))
 
 (DEF ce-request-count-fn
   (, (ce-count-work $size $candidate)
@@ -97,6 +106,38 @@
        $gate-p $gate-t))
   (O
     (+ (exec (freq f110 support-gate) $gate-p $gate-t))))
+
+;; Threshold mode only. Runs before the exact support gate and takes its work.
+;; One exec per candidate keeps the sink's output ground, which is what lets the
+;; query stop early.
+(DEF ce-schedule-check-fn
+  (, (INPUT CONJUNCTION-SUPPORT threshold)
+     (ce-count-work $size $candidate)
+     (INPUT MIN-SUPPORT $min)
+     (DEF ce-check-pass-fn $pass-p $pass-t)
+     (DEF ce-check-drop-fn $drop-p $drop-t))
+  (O
+    (pure
+      (exec (freq f108 check-threshold)
+        $query
+        (O (count-min $min (ce-threshold $size $candidate $min $enough) $enough $query)))
+      $query
+      (indices_to_vars (cons , (' $candidate))))
+    (+ (exec (freq f109 pass-threshold) $pass-p $pass-t))
+    (+ (exec (freq f109 drop-threshold) $drop-p $drop-t))
+    (- (ce-count-work $size $candidate))))
+
+;; A frequent candidate continues with MIN-SUPPORT as its lower-bound support,
+;; which passes the filter below.
+(DEF ce-check-pass-fn
+  (, (ce-threshold $size $candidate $min true))
+  (O
+    (+ (ce-support $size $candidate $min))
+    (- (ce-threshold $size $candidate $min true))))
+
+(DEF ce-check-drop-fn
+  (, (ce-threshold $size $candidate $min false))
+  (O (- (ce-threshold $size $candidate $min false))))
 
 (DEF ce-schedule-cycle-fn
   (, (ce-support-cycle $size $candidate)
@@ -143,6 +184,14 @@
     (+ (exec (freq f145 publish-final-conjunct)
       (, (INPUT MAX-SIZE $size))
       (, (expanded-conjunct $size $candidate $support))))
+    ;; In threshold mode that support is only a lower bound, so drop it.
+    (+ (exec (freq f146 publish-frequent)
+      (, (INPUT CONJUNCTION-SUPPORT threshold)
+         (INPUT MAX-SIZE $size)
+         (expanded-conjunct $size $candidate $published))
+      (O
+        (- (expanded-conjunct $size $candidate $published))
+        (+ (frequent-conjunct $size $candidate)))))
     (+ (ce-expand-check $size $candidate))
     (- (ce-support-pass (ce-candidate $size $candidate) $support true))))
 

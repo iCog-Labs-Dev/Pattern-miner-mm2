@@ -109,6 +109,18 @@ facts:
 gate. Use `cached` for normal operation or `uncached` to benchmark the same
 pipeline while forcing every support request to query the database.
 
+If you only need to know which conjunctions are frequent, add:
+
+```metta
+(INPUT CONJUNCTION-SUPPORT threshold)
+```
+
+Each support query then stops at `MIN-SUPPORT`, and expansion publishes
+`(frequent-conjunct $size $pattern)` without a support value. Do not use it when
+a later stage needs exact support, such as surprisingness scoring. It needs the
+MM2-Helper `count-min` sink, and `MIN-SUPPORT` must be a whole number of at
+least 1.
+
 `src/freq/components/conjunction-expansion-triplet.metta` is independent of
 `src/freq/components/candidate-patterns.metta`. Load
 `src/common-utils/utils.metta` alongside it.
